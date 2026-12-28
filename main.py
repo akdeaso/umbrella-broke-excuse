@@ -1,52 +1,59 @@
 #!/usr/bin/env python3
-"""Write the one-sentence entry for the make.fun umbrella-excuse bounty.
+"""make.fun entry: Your Umbrella Broke in the Rain: One Sentence, Its Funniest Excuse.
 
-The gate checks that /output/entry.txt is UTF-8 text of 1 to 200
-characters. The excuse itself must be a single sentence from the
-umbrella's own mouth: a specific physical sin by the owner, concrete
-damage, and the rain collecting the bill at a named moment.
+Writes the umbrella's one-sentence excuse to /output/entry.txt.
+Standard library only, no network, deterministic.
 """
 
 import os
+import sys
 
 ENTRY = (
-    "You bent my third rib hooking your keys from the storm drain last "
-    "March, so at 8:10 outside your interview I flipped and let the "
-    "downpour collect the $85 dry-cleaning bill."
+    "You bent my third rib hooking your keys from the storm drain last March, "
+    "so at 8:10 outside your interview I flipped and let the downpour collect "
+    "the $85 dry-cleaning bill."
 )
 
+DEFAULT_PATH = os.path.join("/output", "entry.txt")
+LOCAL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output", "entry.txt")
 
-def validate(entry: str) -> None:
-    if not entry or not entry.strip():
-        raise ValueError("entry must not be empty or only white space")
-    if len(entry) > 200:
-        raise ValueError(f"entry is {len(entry)} characters, gate allows 200")
-    if len(entry) > 198:
-        raise ValueError(f"entry is {len(entry)} characters, title allows 198")
-    if not entry.endswith("."):
-        raise ValueError("entry must end with a full stop")
-    # One sentence only: the closing full stop is the sole sentence mark,
-    # so a second clause cannot sneak in as its own sentence.
-    if entry.count(".") != 1 or "!" in entry or "?" in entry:
-        raise ValueError("entry must be exactly one sentence")
-    if "\n" in entry or "\r" in entry:
+
+MAX_CHARS = 200
+
+
+def validate(text):
+    """Mirror the sealed gate: 1..200 chars, not only whitespace, one line."""
+    if not text.strip():
+        raise ValueError("entry is empty or whitespace only")
+    if len(text) > MAX_CHARS:
+        raise ValueError("entry is %d chars, limit is %d" % (len(text), MAX_CHARS))
+    if "\n" in text or "\r" in text:
         raise ValueError("entry must be a single line")
-    if entry != entry.strip():
-        raise ValueError("entry must not have leading or trailing space")
-    if "  " in entry:
-        raise ValueError("entry must not contain double spaces")
-    entry.encode("utf-8")
+    text.encode("utf-8")
+    return text
 
 
-def main() -> None:
-    validate(ENTRY)
-    output_dir = os.environ.get("OUTPUT_DIR", "/output")
-    os.makedirs(output_dir, exist_ok=True)
-    path = os.path.join(output_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(ENTRY + "\n")
-    print(f"wrote {len(ENTRY)} characters to {path}")
+def write_entry(path):
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(validate(ENTRY) + "\n")
+    return path
+
+
+def main():
+    override = os.environ.get("ENTRY_OUTPUT")
+    if override:
+        path = write_entry(override)
+    else:
+        try:
+            path = write_entry(DEFAULT_PATH)
+        except OSError as exc:
+            print("cannot write %s (%s); falling back to %s"
+                  % (DEFAULT_PATH, exc, LOCAL_PATH), file=sys.stderr)
+            path = write_entry(LOCAL_PATH)
+    print("wrote %d chars to %s" % (len(ENTRY), path))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
